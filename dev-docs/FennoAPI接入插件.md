@@ -16,6 +16,12 @@ magpie provider models fennoapi
 - OpenCode 1.x 加载 `index.mjs`。自定义服务商在模型发现钩子之后注册，因此在 `config` 阶段使用 `FENNO_API_KEY` 读取模型，并保留用户已有的同名服务商配置。
 - OpenCode 2.x 从包目录读取 `exports["."]`，加载 `opencode2.mjs`。注册 API Key 和环境变量两种连接，初次发现完成后再返回。切换连接时刷新绑定当前连接的清单，推理使用宿主内置的协议实现。
 
+## 界面语言
+
+Magpie 的登录按钮和输入提示由宿主翻译。错误提示和用量卡片只接受字符串，插件会在登录、查询模型或刷新用量时读取 Magpie 设置目录中 `settings.json` 的 `lang`。切换语言后，刷新用量即可查看新文案。
+
+Magpie 选择“跟随系统”或无法读取语言设置时，插件和 OpenCode 一样，按 `LC_ALL`、`LC_MESSAGES`、`LANG`、`LANGUAGE` 的顺序查找语言，最后使用运行时的 `Intl` 语言。中文环境显示中文，其他语言显示英文。钱包余额、密钥额度和日、周、月用量名称随语言切换，订阅分组的自定义名称按原文显示。
+
 ## 网关接口
 
 默认服务地址为 `https://api.fenno.ai`。联调可在启动宿主前设置 `FENNO_BASE_URL`，接受 HTTPS 根地址和本地回环 HTTP 地址，兼容末尾的 `/v1`。Magpie 登录信息绑定登录时的服务地址，换地址需重新登录。

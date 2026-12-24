@@ -23,9 +23,9 @@ function limitsFor(slug) {
   return { context: 128000, output: 8192 }
 }
 
-export async function listModels(origin, key, signal) {
-  const { data } = await getJSON(origin, '/v1/models', key, signal)
-  if (!Array.isArray(data)) throw new Error('FennoAPI 模型列表格式异常，请检查服务地址。')
+export async function listModels(api, key, signal) {
+  const { data } = await getJSON(api, '/v1/models', key, signal)
+  if (!Array.isArray(data)) throw new Error(api.text.invalidModels)
   const models = new Map()
   for (const item of data) {
     const id = typeof item?.id === 'string' ? item.id.trim() : ''
@@ -43,7 +43,7 @@ export async function listModels(origin, key, signal) {
       id,
       name: displayName || id,
       protocol,
-      url: origin + (protocol === 'google' ? '/v1beta' : '/v1'),
+      url: api.origin + (protocol === 'google' ? '/v1beta' : '/v1'),
       limit,
       vision: protocol !== 'openai-compatible',
       reasoning: REASONING_MODEL.test(slug),

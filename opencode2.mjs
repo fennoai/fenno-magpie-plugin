@@ -1,4 +1,5 @@
 import { apiOrigin, ID, NAME } from './src/api.mjs'
+import { messagesFor } from './src/i18n.mjs'
 import { listModels } from './src/models.mjs'
 
 function nativeModel({ id, name, protocol, url, vision, limit }) {
@@ -17,7 +18,8 @@ function nativeModel({ id, name, protocol, url, vision, limit }) {
 }
 
 async function setup(ctx) {
-  const origin = apiOrigin()
+  const text = messagesFor()
+  const origin = apiOrigin(text)
   await ctx.integration.transform((editor) => {
     editor.method.update({ integrationID: ID, method: { type: 'key', label: 'FennoAPI Key' } })
     editor.method.update({ integrationID: ID, method: { type: 'env', names: ['FENNO_API_KEY'] } })
@@ -42,7 +44,7 @@ async function setup(ctx) {
     let models = []
     if (credential?.type === 'key') {
       try {
-        models = (await listModels(origin, credential.key, signal)).map(nativeModel)
+        models = (await listModels({ origin, text }, credential.key, signal)).map(nativeModel)
       } catch (error) {
         if (signal.aborted) return
         if (error.signIn === 'expired') {
@@ -70,7 +72,7 @@ async function setup(ctx) {
     }
   }
   void watch().catch(() => {
-    if (!signal.aborted) console.warn('无法刷新 FennoAPI 模型列表，请检查连接。')
+    if (!signal.aborted) console.warn(text.refreshFailed)
   })
   return () => controller.abort()
 }

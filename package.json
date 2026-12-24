@@ -1,7 +1,7 @@
 {
   "name": "fennoapi-magpie",
-  "version": "0.1.0",
-  "description": "FennoAPI provider for Magpie and OpenCode with per-key model discovery and Magpie usage cards",
+  "version": "0.1.1",
+  "description": "Discover the models available to your FennoAPI key in Magpie and OpenCode, and track your balance and usage in Magpie.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/fennoai/fenno-magpie-plugin.git"

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { FennoAPIPlugin } from '../index.mjs'
 import openCode2 from '../opencode2.mjs'
@@ -69,6 +72,75 @@ test('Only rejected credentials expire a sign-in and raw error responses stay pr
     assert.equal(usage.signIn, 'kept')
     assert.ok(!usage.error.includes(auth.key))
   }
+})
+
+test('Magpie uses the current UI language for errors, plan names and windows', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'fenno-locale-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const setLanguage = (lang) => writeFileSync(join(directory, 'settings.json'), JSON.stringify({ lang }))
+  setLanguage('zh-TW')
+  const hooks = await FennoAPIPlugin({ magpie: {}, client: {}, directory })
+  const [method] = hooks.auth.methods
+  const usage = () => hooks.auth.usage(() => auth)
+  let data = { mode: 'unrestricted', planName: '钱包余额', balance: 0 }
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(data))
+  assert.match(method.prompts[0].validate(''), /密钥/)
+  assert.equal((await usage()).windows[0].name, '钱包余额')
+
+  setLanguage('en')
+  assert.match(method.prompts[0].validate(''), /FennoAPI key/)
+  const wallet = await usage()
+  assert.equal(wallet.plan, 'Wallet balance')
+  assert.equal(wallet.windows[0].name, 'Wallet balance')
+  assert.equal(wallet.balance, '$0.00')
+  data = { mode: 'quota_limited', quota: { used: 1, limit: 5 } }
+  const quota = await usage()
+  assert.equal(quota.plan, 'Key quota')
+  assert.equal(quota.windows[0].name, 'Total key quota')
+  data = {
+    mode: 'unrestricted', planName: '专业版 Pro', subscription: {
+      daily_limit_usd: 1, daily_usage_usd: 0,
+      weekly_limit_usd: 5, weekly_usage_usd: 1,
+      monthly_limit_usd: 20, monthly_usage_usd: 2,
+    },
+  }
+  const plan = await usage()
+  assert.equal(plan.plan, '专业版 Pro')
+  assert.deepEqual(plan.windows.map((w) => w.name), ['Daily', 'Weekly', 'Monthly'])
+  setLanguage('zh')
+  assert.deepEqual((await usage()).windows.map((w) => w.name), ['每日', '每周', '每月'])
+
+  data = { status: 'expired' }
+  assert.match((await usage()).error, /密钥已失效/)
+  setLanguage('en')
+  const expired = await usage()
+  assert.equal(expired.signIn, 'expired')
+  assert.match(expired.error, /key is no longer valid/)
+
+  fetch.mock.mockImplementation(async () => Response.json({ code: 'INSUFFICIENT_BALANCE' }, { status: 403 }))
+  assert.match((await method.authorize({ apiKey: auth.key })).error, /balance is too low/)
+  await assert.rejects(hooks.provider.models({}, { auth }), /balance is too low/)
+  assert.equal((await usage()).signIn, 'kept')
+  setLanguage('zh')
+  assert.match((await usage()).error, /余额不足/)
+})
+
+test('Hosts without a language preference use the system locale and fall back to English', async (t) => {
+  const previous = process.env.LC_ALL
+  t.after(() => {
+    if (previous === undefined) delete process.env.LC_ALL
+    else process.env.LC_ALL = previous
+  })
+  process.env.LC_ALL = 'zh_CN.UTF-8'
+  const hooks = await magpie()
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: 503 }))
+  assert.match((await hooks.auth.usage(() => auth)).error, /请求失败（HTTP 503）/)
+  process.env.LC_ALL = 'de_DE.UTF-8'
+  assert.match((await hooks.auth.usage(() => auth)).error, /request failed \(HTTP 503\)/)
+  fetch.mock.mockImplementation(async () => Response.json({}, { status: 401 }))
+  const expired = await hooks.auth.usage(() => auth)
+  assert.equal(expired.signIn, 'expired')
+  assert.match(expired.error, /Sign in again/)
 })
 
 test('The relay selects one auth header, keeps the stream and refuses foreign origins', async (t) => {

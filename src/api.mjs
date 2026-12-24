@@ -7,35 +7,37 @@ const FORWARDED_HEADERS = [
   'anthropic-version', 'anthropic-beta', 'openai-beta', 'originator', 'session_id', 'conversation_id',
 ]
 
-export function apiOrigin() {
-  const url = new URL(process.env.FENNO_BASE_URL?.trim() || SITE)
+export function apiOrigin(text) {
+  const address = process.env.FENNO_BASE_URL?.trim() || SITE
+  if (!URL.canParse(address)) throw new Error(text.invalidOrigin)
+  const url = new URL(address)
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
       url.username || url.password || url.search || url.hash || !/^\/(v1\/?)?$/.test(url.pathname)) {
-    throw new Error('FENNO_BASE_URL 需要填写 HTTPS 服务地址或本地测试地址。')
+    throw new Error(text.invalidOrigin)
   }
   return url.origin
 }
 
-export function validateKey(value) {
+export function validateKey(value, text) {
   if (typeof value !== 'string' || !/^[!-~]+$/.test(value.trim())) {
-    return '请粘贴一条完整的 FennoAPI 密钥。'
+    return text.invalidKey
   }
 }
 
-function responseError(status, code) {
+function responseError(status, code, text) {
   if (status === 401 || code === 'API_KEY_EXPIRED') {
-    return Object.assign(new Error('FennoAPI 密钥无效、已停用或已过期，请重新登录。'), { signIn: 'expired' })
+    return Object.assign(new Error(text.keyRejected), { signIn: 'expired' })
   }
-  if (code === 'INSUFFICIENT_BALANCE') return new Error('FennoAPI 账户余额不足，请充值后重试。')
-  if (code === 'SUBSCRIPTION_NOT_FOUND') return new Error('该密钥所属分组缺少有效订阅，请检查订阅状态。')
-  if (status === 403) return new Error('FennoAPI 拒绝访问，请检查密钥分组、订阅和 IP 限制。')
-  if (status === 429) return new Error('FennoAPI 已达到请求或额度上限，请检查用量或稍后重试。')
-  return new Error('FennoAPI 请求失败（HTTP ' + status + '），请稍后重试。')
+  if (code === 'INSUFFICIENT_BALANCE') return new Error(text.insufficientBalance)
+  if (code === 'SUBSCRIPTION_NOT_FOUND') return new Error(text.noSubscription)
+  if (status === 403) return new Error(text.accessDenied)
+  if (status === 429) return new Error(text.rateLimited)
+  return new Error(text.requestFailed(status))
 }
 
-export async function getJSON(origin, path, key, signal) {
-  const problem = validateKey(key)
+export async function getJSON({ origin, text }, path, key, signal) {
+  const problem = validateKey(key, text)
   if (problem) throw new Error(problem)
   const timeout = AbortSignal.timeout(10000)
   let response
@@ -47,22 +49,22 @@ export async function getJSON(origin, path, key, signal) {
     })
   } catch {
     signal?.throwIfAborted()
-    throw new Error('连接 FennoAPI 失败，请检查网络后重试。')
+    throw new Error(text.networkError)
   }
   const data = await response.json().catch(() => null)
   signal?.throwIfAborted()
   // 只使用已知错误码，避免把代理返回的原文或请求头显示在登录窗口。
-  if (!response.ok) throw responseError(response.status, data?.code ?? data?.error?.code)
-  if (!data || typeof data !== 'object') throw new Error('FennoAPI 返回了无法识别的数据。')
+  if (!response.ok) throw responseError(response.status, data?.code ?? data?.error?.code, text)
+  if (!data || typeof data !== 'object') throw new Error(text.invalidResponse)
   return data
 }
 
 // Magpie 在同一个账号下可能交替调用四种协议。按本次请求选取认证头，原样传递请求体和响应流。
-export function createFetch(origin, key) {
+export function createFetch({ origin, text }, key) {
   return async (input, init) => {
     const request = new Request(input, init)
     const url = new URL(request.url)
-    if (url.origin !== origin) throw new Error('请求地址与 FennoAPI 服务地址不匹配。')
+    if (url.origin !== origin) throw new Error(text.wrongOrigin)
 
     const google = /^\/v1(?:beta)?\/models\//.test(url.pathname)
     const anthropic = url.pathname.startsWith('/v1/messages')
