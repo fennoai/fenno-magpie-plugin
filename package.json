@@ -1,7 +1,8 @@
 {
   "name": "fennoapi-magpie",
-  "version": "0.1.1",
-  "description": "Discover the models available to your FennoAPI key in Magpie and OpenCode, and track your balance and usage in Magpie.",
+  "version": "0.1.2",
+  "description": "Access GPT-6.3/5.6, Grok 4.7, DeepSeek V4 and other coding models in Magpie and OpenCode with your FennoAPI key, and track balance and subscription usage.",
+  "homepage": "https://github.com/fennoai/fenno-magpie-plugin#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/fennoai/fenno-magpie-plugin.git"
@@ -11,18 +12,18 @@
   "exports": {
     ".": "./opencode2.mjs"
   },
-  "files": ["index.mjs", "opencode2.mjs", "src/"],
+  "files": ["index.mjs", "opencode2.mjs", "src/", "README.md", "README.zh-CN.md"],
   "scripts": {
     "test": "node --test test/*.test.mjs"
   },
-  "keywords": ["fennoapi", "magpie", "magpie-plugin", "opencode", "opencode-plugin"],
+  "keywords": ["fennoapi", "magpie", "magpie-plugin", "opencode", "opencode-plugin", "gpt", "grok", "deepseek", "codex"],
   "license": "MIT",
   "magpie": {
     "name": "FennoAPI",
     "icon": "https://api.fenno.ai/branding/standard/icon.webp",
     "summary": {
-      "zh": "粘贴 FennoAPI 密钥，自动加载可用模型，查看余额和订阅额度。",
-      "en": "Connect a FennoAPI key to discover available models and track your balance and plan usage."
+      "zh": "粘贴 FennoAPI 密钥，自动加载 GPT-6.3/5.6、Grok 4.7、DeepSeek V4 等编码模型并查看余额与订阅额度；按量约 1.5 折，订阅低至 0.68 折。",
+      "en": "Connect a FennoAPI key for GPT-6.3/5.6, Grok 4.7, and DeepSeek V4 with balance and plan tracking; ~85% off pay-as-you-go, up to 93% off plans."
     }
   }
 }
